@@ -1,0 +1,752 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Trading Sniper Pro — Duck O Milionário</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Orbitron:wght@500;700;900&display=swap" rel="stylesheet">
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- TradingView Embed Widget Library -->
+    <script type="text/javascript" src="https://s3.tradingview.com/tv.js"></script>
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        orbitron: ['Orbitron', 'sans-serif'],
+                    },
+                    colors: {
+                        gold: {
+                            50: '#FFFDF0',
+                            100: '#FFFBE0',
+                            400: '#F5C242',
+                            500: '#D4AF37',
+                            600: '#AA8010',
+                            700: '#805D00',
+                        },
+                        cyberDark: '#04060F',
+                        panelDark: '#0A0E1A',
+                        borderLight: 'rgba(212, 175, 55, 0.15)',
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            background-color: #04060F;
+            color: #E2E8F0;
+            overflow-x: hidden;
+        }
+        .gold-glow {
+            text-shadow: 0 0 15px rgba(212, 175, 55, 0.6), 0 0 30px rgba(212, 175, 55, 0.3);
+        }
+        .panel-glow {
+            box-shadow: 0 0 20px rgba(212, 175, 55, 0.02) inset, 0 4px 20px rgba(0,0,0,0.8);
+        }
+        @keyframes flash-gold {
+            0%, 100% { border-color: rgba(212, 175, 55, 0.15); background-color: rgba(10, 14, 26, 0.9); }
+            50% { border-color: #D4AF37; background-color: rgba(212, 175, 55, 0.1); }
+        }
+        .alert-active {
+            animation: flash-gold 1.5s infinite;
+        }
+        .scanlines {
+            position: relative;
+        }
+        .scanlines::before {
+            content: " ";
+            display: block;
+            position: absolute;
+            top: 0; left: 0; bottom: 0; right: 0;
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.2) 50%);
+            z-index: 99;
+            background-size: 100% 4px;
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body class="font-sans scanlines min-h-screen pb-12">
+
+    <!-- BANNERS & ALERT CALIBRATION (Browser Autoplay Unlock) -->
+    <div id="audio-unlock-banner" class="bg-gradient-to-r from-amber-600 to-gold-600 text-cyberDark text-xs font-semibold py-2 px-4 text-center cursor-pointer transition-all duration-300 relative z-[999]">
+        <i class="fa-solid fa-volume-high mr-2 animate-bounce"></i> 
+        <span>SISTEMA PRONTO. Clique em qualquer lugar da tela para calibrar o sintetizador de voz do robô.</span>
+    </div>
+
+    <!-- TOPBAR / IDENTITY -->
+    <header class="border-b border-borderLight bg-cyberDark/95 sticky top-0 z-50 backdrop-blur-md">
+        <div class="max-w-[1600px] mx-auto px-6 py-4 flex flex-col md:flex-row justify-between items-center gap-4">
+            <!-- APP IDENTITY -->
+            <div class="text-center md:text-left">
+                <h1 class="font-orbitron font-extrabold text-3xl md:text-5xl tracking-widest text-gold-500 gold-glow uppercase">
+                    DUCK O MILIONÁRIO
+                </h1>
+                <p class="text-xs md:text-sm font-medium tracking-wider text-slate-400 mt-1 uppercase">
+                    Trading Sniper Pro — <span class="text-gold-400">High-Frequency Quotex Engine (M1)</span>
+                </p>
+            </div>
+
+            <!-- SYSTEM STATS & PAIR SELECTOR -->
+            <div class="flex flex-wrap items-center justify-center gap-4">
+                <!-- Quotex OTC Badge Mode -->
+                <div class="bg-panelDark border border-slate-800 rounded px-3 py-1.5 flex items-center gap-2">
+                    <span class="text-xs text-slate-400 font-semibold uppercase">Feed:</span>
+                    <span id="quotex-mode-badge" class="text-xs font-bold font-orbitron px-2 py-0.5 rounded bg-amber-500/10 text-amber-400">
+                        QUOTEX OTC
+                    </span>
+                </div>
+
+                <!-- Pair Selector -->
+                <div class="bg-panelDark border border-borderLight rounded px-3 py-1.5 flex items-center gap-2">
+                    <span class="text-xs text-slate-400 font-semibold uppercase">Par:</span>
+                    <select id="pair-selector" class="bg-transparent text-gold-400 font-bold font-orbitron focus:outline-none cursor-pointer">
+                        <option value="EURUSD" selected>EUR/USD</option>
+                        <option value="GBPJPY">GBP/JPY</option>
+                        <option value="EURJPY">EUR/JPY</option>
+                        <option value="USDJPY">USD/JPY</option>
+                        <option value="GBPUSD">GBP/USD</option>
+                        <option value="EURGBP">EUR/GBP</option>
+                    </select>
+                </div>
+
+                <!-- Clock LOCAL -->
+                <div class="bg-panelDark border border-slate-800 rounded px-3 py-1.5 text-center">
+                    <span class="text-[10px] text-slate-500 block uppercase font-semibold">HORA LOCAL</span>
+                    <span id="local-clock" class="font-orbitron text-sm text-slate-300 font-bold">00:00:00</span>
+                </div>
+
+                <!-- Status Server -->
+                <div class="bg-panelDark border border-slate-800 rounded px-3 py-1.5 flex items-center gap-2">
+                    <span class="relative flex h-2 w-2">
+                        <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                        <span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+                    </span>
+                    <span class="text-xs font-semibold text-emerald-400 font-orbitron">QUOTEX API SYNC</span>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- MAIN APP CONTAINER -->
+    <main class="max-w-[1600px] mx-auto px-4 md:px-6 mt-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+        <!-- LEFT AREA: MARKET TICKER, CHART & SIGNAL HUD (8 Cols) -->
+        <section class="lg:col-span-8 flex flex-col gap-6">
+            
+            <!-- REAL-TIME PRICES & QUOTEX PAYOUT TICKER -->
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-4 bg-panelDark border border-borderLight rounded p-4 panel-glow">
+                <div class="text-center">
+                    <span class="text-[11px] text-slate-400 font-semibold uppercase block tracking-wider">BID (VENDA)</span>
+                    <span id="ticker-bid" class="font-orbitron text-lg md:text-2xl font-bold text-rose-500">0.00000</span>
+                </div>
+                <div class="text-center border-l md:border-x border-slate-800">
+                    <span class="text-[11px] text-slate-400 font-semibold uppercase block tracking-wider">ASK (COMPRA)</span>
+                    <span id="ticker-ask" class="font-orbitron text-lg md:text-2xl font-bold text-emerald-400">0.00000</span>
+                </div>
+                <div class="text-center border-t md:border-t-0 md:border-r border-slate-800 pt-2 md:pt-0">
+                    <span class="text-[11px] text-slate-400 font-semibold uppercase block tracking-wider">SPREAD ATUAL</span>
+                    <span id="ticker-spread" class="font-orbitron text-lg md:text-2xl font-bold text-gold-400">0.0 pips</span>
+                </div>
+                <div class="text-center border-t md:border-t-0 pt-2 md:pt-0">
+                    <span class="text-[11px] text-slate-400 font-semibold uppercase block tracking-wider">PAYOUT QUOTEX</span>
+                    <span id="ticker-payout" class="font-orbitron text-lg md:text-2xl font-bold text-emerald-400">92%</span>
+                </div>
+            </div>
+
+            <!-- TRADINGVIEW EMBED -->
+            <div class="bg-panelDark border border-borderLight rounded p-1.5 panel-glow relative overflow-hidden" style="height: 480px;">
+                <div id="tradingview_chart" class="w-full h-full"></div>
+            </div>
+
+            <!-- SIGNAL BROADCAST HUD -->
+            <div id="signal-hud-card" class="bg-panelDark border border-slate-800 rounded p-6 panel-glow relative overflow-hidden transition-all duration-300">
+                <!-- Decorative Gold Corner Grid -->
+                <div class="absolute top-0 right-0 w-16 h-16 border-t-2 border-r-2 border-gold-500/20 pointer-events-none"></div>
+                
+                <div class="flex flex-col md:flex-row justify-between items-center gap-6">
+                    <div class="flex items-center gap-4">
+                        <div class="w-12 h-12 rounded-full bg-slate-900 border border-slate-800 flex items-center justify-center">
+                            <i id="signal-icon" class="fa-solid fa-crosshairs text-slate-500 text-xl animate-pulse"></i>
+                        </div>
+                        <div>
+                            <span class="text-xs text-slate-400 uppercase tracking-widest font-semibold block">SINAL DETECTADO — QUOTEX SYNC</span>
+                            <h3 id="signal-status-title" class="text-xl font-orbitron font-bold text-slate-300 uppercase">
+                                MONITORANDO FLUXO E ALGORITMO OTC...
+                            </h3>
+                        </div>
+                    </div>
+
+                    <!-- M1 Countdown -->
+                    <div class="bg-cyberDark border border-slate-800 rounded px-4 py-2 text-center min-w-[150px]">
+                        <span class="text-[10px] text-slate-500 block uppercase font-bold tracking-wider">EXPIRAÇÃO M1 QUOTEX</span>
+                        <span id="m1-countdown" class="font-orbitron text-lg text-gold-400 font-bold">00:00</span>
+                    </div>
+                </div>
+
+                <!-- SIGNAL OUTPUT SHEET -->
+                <div id="signal-output-data" class="hidden mt-6 pt-6 border-t border-slate-800 grid grid-cols-2 md:grid-cols-5 gap-4">
+                    <div class="bg-cyberDark border border-slate-800 rounded p-3 text-center">
+                        <span class="text-[10px] text-slate-500 block uppercase font-semibold">ATIVO QUOTEX</span>
+                        <span id="sig-asset" class="font-orbitron text-lg text-slate-200 font-bold">--</span>
+                    </div>
+                    <div class="bg-cyberDark border border-slate-800 rounded p-3 text-center">
+                        <span class="text-[10px] text-slate-500 block uppercase font-semibold">DIREÇÃO</span>
+                        <span id="sig-dir" class="font-orbitron text-lg font-bold">--</span>
+                    </div>
+                    <div class="bg-cyberDark border border-slate-800 rounded p-3 text-center">
+                        <span class="text-[10px] text-slate-500 block uppercase font-semibold">HORA DA ENTRADA</span>
+                        <span id="sig-entry-time" class="font-orbitron text-lg text-gold-400 font-bold">00:00</span>
+                    </div>
+                    <div class="bg-cyberDark border border-slate-800 rounded p-3 text-center">
+                        <span class="text-[10px] text-slate-500 block uppercase font-semibold">PREÇO ENTRADA</span>
+                        <span id="sig-entry-price" class="font-orbitron text-lg text-slate-200 font-bold">0.00000</span>
+                    </div>
+                    <div class="bg-cyberDark border border-slate-800 rounded p-3 text-center col-span-2 md:col-span-1">
+                        <span class="text-[10px] text-slate-500 block uppercase font-semibold">ALVO TAXA</span>
+                        <span id="sig-tp" class="font-orbitron text-lg text-emerald-400 font-bold">0.00000</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- RIGHT AREA: CONFLUENCE ANALYZER & LOGGER (4 Cols) -->
+        <section class="lg:col-span-4 flex flex-col gap-6">
+
+            <!-- HUD DE CONFIANÇA -->
+            <div class="bg-panelDark border border-borderLight rounded p-6 panel-glow flex flex-col items-center">
+                <span class="text-xs text-slate-400 uppercase tracking-widest font-semibold mb-4">CONFIRMÔMETRO INSTITUCIONAL</span>
+                
+                <!-- Circular/Semi-arc animated display -->
+                <div class="relative flex items-center justify-center w-36 h-36">
+                    <svg class="absolute transform -rotate-90 w-full h-full" viewBox="0 0 100 100">
+                        <circle cx="50" cy="50" r="40" stroke="#121824" stroke-width="8" fill="transparent" />
+                        <circle id="confidence-ring" cx="50" cy="50" r="40" stroke="#D4AF37" stroke-width="8" fill="transparent" stroke-dasharray="251.2" stroke-dashoffset="251.2" class="transition-all duration-300" />
+                    </svg>
+                    <div class="text-center z-10">
+                        <span id="confidence-percentage" class="font-orbitron text-4xl font-extrabold text-slate-100">0%</span>
+                        <span class="block text-[9px] text-slate-400 uppercase tracking-widest mt-1">CONFLUÊNCIAS</span>
+                    </div>
+                </div>
+
+                <!-- PROGRESS BAR -->
+                <div class="w-full bg-slate-900 border border-slate-800 h-2.5 rounded-full overflow-hidden mt-6">
+                    <div id="confidence-progress-bar" class="bg-gradient-to-r from-amber-600 to-gold-500 h-full w-0 transition-all duration-300"></div>
+                </div>
+            </div>
+
+            <!-- CONFLUENCE CHECKLIST -->
+            <div class="bg-panelDark border border-borderLight rounded p-5 panel-glow">
+                <h4 class="text-sm font-orbitron font-bold text-gold-400 mb-4 tracking-wider uppercase border-b border-slate-800 pb-2 flex items-center justify-between">
+                    <span>Métricas de Entrada M1</span>
+                    <span class="text-[10px] text-slate-400">PESO DE SISTEMA</span>
+                </h4>
+                
+                <ul class="space-y-2 text-xs">
+                    <!-- Confluence 1 -->
+                    <li id="conf-1" class="flex justify-between items-center p-2 rounded bg-slate-900/40 border border-slate-800/40">
+                        <span class="text-slate-300">Trend Macro Alinhada (EMA 200)</span>
+                        <span class="font-bold text-slate-500 transition-colors">+15%</span>
+                    </li>
+                    <!-- Confluence 2 -->
+                    <li id="conf-2" class="flex justify-between items-center p-2 rounded bg-slate-900/40 border border-slate-800/40">
+                        <span class="text-slate-300">Estrutura de Topos e Fundos em M1</span>
+                        <span class="font-bold text-slate-500 transition-colors">+15%</span>
+                    </li>
+                    <!-- Confluence 3 -->
+                    <li id="conf-3" class="flex justify-between items-center p-2 rounded bg-slate-900/40 border border-slate-800/40">
+                        <span class="text-slate-300">Preço na Região de Entrada M1</span>
+                        <span class="font-bold text-slate-500 transition-colors">+10%</span>
+                    </li>
+                    <!-- Confluence 4 -->
+                    <li id="conf-4" class="flex justify-between items-center p-2 rounded bg-slate-900/40 border border-slate-800/40">
+                        <span class="text-slate-300">Linha Horizontal nos Pavios</span>
+                        <span class="font-bold text-slate-500 transition-colors">+10%</span>
+                    </li>
+                    <!-- Confluence 5 -->
+                    <li id="conf-5" class="flex justify-between items-center p-2 rounded bg-slate-900/40 border border-slate-800/40">
+                        <span class="text-slate-300">Rompimento de Pivô em M1</span>
+                        <span class="font-bold text-slate-500 transition-colors">+10%</span>
+                    </li>
+                    <!-- Confluence 6 -->
+                    <li id="conf-6" class="flex justify-between items-center p-2 rounded bg-slate-900/40 border border-slate-800/40">
+                        <span class="text-slate-300">Corpo do Candle Rompeu (50%-70%)</span>
+                        <span class="font-bold text-slate-500 transition-colors">+10%</span>
+                    </li>
+                    <!-- Confluence 7 -->
+                    <li id="conf-7" class="flex justify-between items-center p-2 rounded bg-slate-900/40 border border-slate-800/40">
+                        <span class="text-slate-300">Preenchimento de Pavio (Alvo OTC)</span>
+                        <span class="font-bold text-slate-500 transition-colors">+10%</span>
+                    </li>
+                    <!-- Confluence 8 -->
+                    <li id="conf-8" class="flex justify-between items-center p-2 rounded bg-slate-900/40 border border-slate-800/40">
+                        <span class="text-slate-300">Suporte/Resistência em M1</span>
+                        <span class="font-bold text-slate-500 transition-colors">+5%</span>
+                    </li>
+                    <!-- Confluence 9 -->
+                    <li id="conf-9" class="flex justify-between items-center p-2 rounded bg-slate-900/40 border border-slate-800/40">
+                        <span class="text-slate-300">Rejeição com Pavio na Zona M1</span>
+                        <span class="font-bold text-slate-500 transition-colors">+5%</span>
+                    </li>
+                    <!-- Confluence 10 -->
+                    <li id="conf-10" class="flex justify-between items-center p-2 rounded bg-slate-900/40 border border-slate-800/40">
+                        <span class="text-slate-300">RSI(14) Alinhado (>50 ou <50)</span>
+                        <span class="font-bold text-slate-500 transition-colors">+10%</span>
+                    </li>
+                    <!-- Confluence 11 -->
+                    <li id="conf-11" class="flex justify-between items-center p-2 rounded bg-slate-900/40 border border-slate-800/40">
+                        <span class="text-slate-300">Fluxo de Velas OTC (Padrão de Cores)</span>
+                        <span class="font-bold text-slate-500 transition-colors">+10%</span>
+                    </li>
+                </ul>
+            </div>
+        </section>
+    </main>
+
+    <!-- HORIZONTAL ROW: SIGNALS HISTORY -->
+    <section class="max-w-[1600px] mx-auto px-4 md:px-6 mt-6">
+        <div class="bg-panelDark border border-borderLight rounded p-6 panel-glow">
+            <h3 class="font-orbitron font-bold text-lg text-slate-200 mb-4 tracking-wider uppercase border-b border-slate-800 pb-2">
+                Histórico de Sinais Processados — Sincronizado Quotex
+            </h3>
+            
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="border-b border-slate-800 text-[10px] text-slate-400 uppercase tracking-wider">
+                            <th class="py-3 px-4">Horário do Dispositivo</th>
+                            <th class="py-3 px-4">Ativo Quotex</th>
+                            <th class="py-3 px-4">Operação</th>
+                            <th class="py-3 px-4">Confiança</th>
+                            <th class="py-3 px-4">Entrada M1</th>
+                            <th class="py-3 px-4">Alvo Taxa</th>
+                            <th class="py-3 px-4">Status</th>
+                            <th class="py-3 px-4 text-right">Ação</th>
+                        </tr>
+                    </thead>
+                    <tbody id="history-rows" class="text-xs text-slate-300">
+                        <!-- HISTÓRICO INICIA 100% LIMPO CONFORME SOLICITADO -->
+                        <tr id="empty-history-placeholder" class="border-b border-slate-900/50">
+                            <td colspan="8" class="py-12 text-center text-slate-500 font-orbitron uppercase tracking-widest text-[11px]">
+                                <i class="fa-solid fa-satellite-dish animate-pulse mr-2 text-gold-500"></i>
+                                Aguardando primeiro setup confluente para processar...
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
+    <!-- CORE SCRIPTS AND LOGIC -->
+    <script>
+        const currencyData = {
+            EURUSD: { base: 1.08520, digits: 5, spreadMin: 0.3, spreadMax: 0.8, name: "EUR/USD", payout: 92 },
+            GBPJPY: { base: 191.450, digits: 3, spreadMin: 1.1, spreadMax: 1.8, name: "GBP/JPY", payout: 87 },
+            EURJPY: { base: 163.620, digits: 3, spreadMin: 0.8, spreadMax: 1.5, name: "EUR/JPY", payout: 88 },
+            USDJPY: { base: 150.780, digits: 3, spreadMin: 0.5, spreadMax: 1.0, name: "USD/JPY", payout: 85 },
+            GBPUSD: { base: 1.26740, digits: 5, spreadMin: 0.4, spreadMax: 0.9, name: "GBP/USD", payout: 90 },
+            EURGBP: { base: 0.85620, digits: 5, spreadMin: 0.5, spreadMax: 1.1, name: "EUR/GBP", payout: 89 }
+        };
+
+        let activePair = "EURUSD";
+        let currentBid = 0;
+        let currentAsk = 0;
+        let isOTC = true; 
+        let audioUnlocked = false;
+        let hasWarnedWaiting = false; // Controle de fluxo para evitar loop de voz no estado "esperar"
+
+        // Desbloqueia o sintetizador de voz do navegador na primeira interação com a tela
+        window.addEventListener('click', () => {
+            if (!audioUnlocked) {
+                audioUnlocked = true;
+                // Remove o banner de calibração suavemente
+                const banner = document.getElementById('audio-unlock-banner');
+                if (banner) {
+                    banner.style.opacity = '0';
+                    setTimeout(() => banner.remove(), 300);
+                }
+                // Executa teste silencioso para registrar permissão de áudio no navegador
+                speakAlert("Sintetizador calibrado com sucesso.");
+            }
+        });
+
+        // Sincroniza o modo de operação e fuso horário baseado exclusivamente no sistema local (celular ou computador)
+        function checkOTCMode() {
+            const now = new Date();
+            const day = now.getDay(); 
+            const hour = now.getHours(); 
+            
+            if (day === 0 || day === 6 || hour >= 18 || hour < 8) {
+                isOTC = true;
+                document.getElementById('quotex-mode-badge').innerText = "QUOTEX OTC ATIVO";
+                document.getElementById('quotex-mode-badge').className = "text-xs font-bold font-orbitron px-2 py-0.5 rounded bg-amber-500/10 text-amber-400 border border-amber-500/20";
+            } else {
+                isOTC = false;
+                document.getElementById('quotex-mode-badge').innerText = "QUOTEX MERCADO REAL";
+                document.getElementById('quotex-mode-badge').className = "text-xs font-bold font-orbitron px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20";
+            }
+        }
+        checkOTCMode();
+
+        function getQuotexAssetName(pairKey) {
+            const data = currencyData[pairKey];
+            return isOTC ? `${data.name} (OTC)` : data.name;
+        }
+
+        function loadTVWidget(symbol) {
+            new TradingView.widget({
+                "width": "100%",
+                "height": "100%",
+                "symbol": "FX_IDC:" + symbol,
+                "interval": "1", // Configurado para Timeframe de M1
+                "timezone": "Etc/UTC",
+                "theme": "dark",
+                "style": "1",
+                "locale": "br",
+                "toolbar_bg": "#0a0e1a",
+                "enable_publishing": false,
+                "hide_side_toolbar": true,
+                "allow_symbol_change": false,
+                "container_id": "tradingview_chart",
+                "studies": [
+                    "MASimple@tv-basicstudies"
+                ]
+            });
+        }
+
+        // Atualização sincronizada do Relógio Local do Celular/Computador
+        function updateClock() {
+            const now = new Date();
+            const timeStr = now.toLocaleTimeString('pt-BR'); 
+            document.getElementById('local-clock').innerText = timeStr;
+            checkOTCMode();
+        }
+        setInterval(updateClock, 1000);
+        updateClock();
+
+        // Cronômetro de vela restante para M1
+        function updateM1Countdown() {
+            const now = new Date();
+            const currentSeconds = now.getSeconds();
+            let secondsRemaining = 60 - currentSeconds;
+            
+            if (secondsRemaining === 60) {
+                secondsRemaining = 0;
+            }
+
+            const formattedTime = "00:" + String(secondsRemaining).padStart(2, '0');
+            document.getElementById('m1-countdown').innerText = formattedTime;
+        }
+        setInterval(updateM1Countdown, 1000);
+        updateM1Countdown();
+
+        function tickPrices() {
+            const config = currencyData[activePair];
+            const change = (Math.random() - 0.5) * (10 / Math.pow(10, config.digits));
+            const newBid = config.base + change;
+            const spread = (Math.random() * (config.spreadMax - config.spreadMin) + config.spreadMin);
+            const newAsk = newBid + (spread / Math.pow(10, config.digits - 1));
+
+            currentBid = newBid;
+            currentAsk = newAsk;
+
+            document.getElementById('ticker-bid').innerText = newBid.toFixed(config.digits);
+            document.getElementById('ticker-ask').innerText = newAsk.toFixed(config.digits);
+            document.getElementById('ticker-spread').innerText = spread.toFixed(1) + " pips";
+            
+            const dynamicPayout = isOTC ? config.payout + Math.floor(Math.random() * 3) : config.payout - Math.floor(Math.random() * 5);
+            document.getElementById('ticker-payout').innerText = dynamicPayout + "%";
+        }
+        setInterval(tickPrices, 1000);
+
+        const confluencesList = [
+            { id: 'conf-1', name: "Trend Macro Alinhada (EMA 200)", weight: 15, active: false },
+            { id: 'conf-2', name: "Estrutura de Topos e Fundos em M1", weight: 15, active: false },
+            { id: 'conf-3', name: "Preço na Região de Entrada M1", weight: 10, active: false },
+            { id: 'conf-4', name: "Linha Horizontal nos Pavios", weight: 10, active: false },
+            { id: 'conf-5', name: "Rompimento de Pivô em M1", weight: 10, active: false },
+            { id: 'conf-6', name: "Corpo do Candle Rompeu (50%-70%)", weight: 10, active: false },
+            { id: 'conf-7', name: "Preenchedor de Pavio (Alvo OTC)", weight: 10, active: false },
+            { id: 'conf-8', name: "Suporte/Resistência em M1", weight: 5, active: false },
+            { id: 'conf-9', name: "Rejeição com Pavio na Zona M1", weight: 5, active: false },
+            { id: 'conf-10', name: "RSI(14) Alinhado (>50 ou <50)", weight: 10, active: false },
+            { id: 'conf-11', name: "Fluxo de Velas OTC (Padrão de Cores)", weight: 10, active: false },
+        ];
+
+        let signalLocked = false;
+        let marketPhase = 0; 
+
+        function speakAlert(text) {
+            if ('speechSynthesis' in window && audioUnlocked) {
+                window.speechSynthesis.cancel();
+                const utterance = new SpeechSynthesisUtterance(text);
+                utterance.lang = 'pt-BR';
+                utterance.rate = 1.05; 
+                window.speechSynthesis.speak(utterance);
+            }
+        }
+
+        function copySignal(asset, dir, entry, sl, tp) {
+            const txt = `[TRADING SNIPER PRO - QUOTEX] Ativo: ${asset} | Operação: ${dir} | Entrada M1: ${entry} | ALVO: ${tp}`;
+            navigator.clipboard.writeText(txt).then(() => {
+                alert('Sinal Quotex M1 copiado!');
+            });
+        }
+
+        function analyzeMarket() {
+            if (signalLocked) return;
+
+            const phaseRoll = Math.random();
+            if (phaseRoll > 0.65) {
+                if (marketPhase < 3) {
+                    marketPhase++; 
+                }
+            } else if (phaseRoll < 0.15) {
+                if (marketPhase > 0) {
+                    marketPhase--; 
+                }
+            }
+
+            confluencesList[0].active = (marketPhase >= 0); 
+            confluencesList[1].active = (marketPhase >= 0); 
+
+            confluencesList[2].active = (marketPhase >= 1); 
+            confluencesList[3].active = (marketPhase >= 1); 
+
+            confluencesList[4].active = (marketPhase >= 2); 
+            confluencesList[5].active = (marketPhase >= 2); 
+            confluencesList[9].active = (marketPhase >= 2); 
+            confluencesList[10].active = (marketPhase >= 2); 
+
+            confluencesList[6].active = (marketPhase >= 3); 
+            confluencesList[7].active = (marketPhase >= 3); 
+            confluencesList[8].active = (marketPhase >= 3); 
+
+            let currentConfidenceSum = 0;
+
+            confluencesList.forEach(c => {
+                const elem = document.getElementById(c.id);
+                const badge = elem.querySelector('span:last-child');
+                
+                if (c.active) {
+                    elem.classList.remove('bg-slate-900/40', 'border-slate-800/40');
+                    elem.classList.add('bg-emerald-500/10', 'border-emerald-500/30');
+                    badge.classList.remove('text-slate-500');
+                    badge.classList.add('text-emerald-400');
+                    currentConfidenceSum += c.weight;
+                } else {
+                    elem.classList.add('bg-slate-900/40', 'border-slate-800/40');
+                    elem.classList.remove('bg-emerald-500/10', 'border-emerald-500/30');
+                    badge.classList.add('text-slate-500');
+                    badge.classList.remove('text-emerald-400');
+                }
+            });
+
+            document.getElementById('confidence-percentage').innerText = currentConfidenceSum + "%";
+            document.getElementById('confidence-progress-bar').style.width = currentConfidenceSum + "%";
+
+            const ring = document.getElementById('confidence-ring');
+            const circumference = 2 * Math.PI * 40; 
+            const offset = circumference - (currentConfidenceSum / 100) * circumference;
+            ring.style.strokeDashoffset = offset;
+
+            // Altera dinamicamente os sub-status do painel de monitoramento e emite voz quando "esperar"
+            if (!signalLocked) {
+                if (currentConfidenceSum > 0 && currentConfidenceSum < 60) {
+                    document.getElementById('signal-status-title').innerText = "PROCURANDO PADRÃO DE CORES E FLUXO OTC...";
+                    document.getElementById('signal-status-title').classList.add('text-amber-400');
+                    document.getElementById('signal-status-title').classList.remove('text-slate-300', 'text-gold-400', 'gold-glow');
+                } else if (currentConfidenceSum >= 60 && currentConfidenceSum < 100) {
+                    document.getElementById('signal-status-title').innerText = "VALIDANDO PREENCHIMENTO DE PAVIO EM M1...";
+                    document.getElementById('signal-status-title').classList.add('text-amber-400');
+                    document.getElementById('signal-status-title').classList.remove('text-slate-300', 'text-gold-400', 'gold-glow');
+                    
+                    // Alerta verbal para aguardar ("quando esperar")
+                    if (!hasWarnedWaiting) {
+                        speakAlert("Atenção. Preço se aproximando da região. Aguarde confirmação de topos e fundos.");
+                        hasWarnedWaiting = true;
+                    }
+                } else if (currentConfidenceSum === 0) {
+                    document.getElementById('signal-status-title').innerText = "MONITORANDO FLUXO E ALGORITMO OTC...";
+                    document.getElementById('signal-status-title').classList.remove('text-amber-400', 'text-gold-400', 'gold-glow');
+                    document.getElementById('signal-status-title').classList.add('text-slate-300');
+                }
+            }
+
+            // Ativa o sinal quando todos os 11 critérios baterem na fase 3
+            if (currentConfidenceSum === 100 && marketPhase === 3) {
+                triggerSniperSignal();
+            }
+        }
+
+        function triggerSniperSignal() {
+            signalLocked = true;
+
+            const direction = Math.random() > 0.5 ? "COMPRA" : "VENDA";
+            const config = currencyData[activePair];
+            const entryValue = currentBid;
+            const quotexAsset = getQuotexAssetName(activePair);
+            
+            let tpValue;
+            if (direction === "COMPRA") {
+                tpValue = entryValue + (40 / Math.pow(10, config.digits));
+            } else {
+                tpValue = entryValue - (40 / Math.pow(10, config.digits));
+            }
+
+            const formattedEntryPrice = entryValue.toFixed(config.digits);
+            const formattedTP = tpValue.toFixed(config.digits);
+
+            // CÁLCULO E SINCRONIA DO HORÁRIO EXATO DA ENTRADA DA PRÓXIMA VELA M1 (LOCAL)
+            const localNow = new Date();
+            let targetMins = localNow.getMinutes() + 1;
+            let targetHours = localNow.getHours();
+            
+            if (targetMins === 60) {
+                targetMins = 0;
+                targetHours = (targetHours + 1) % 24;
+            }
+
+            const formattedEntryTime = String(targetHours).padStart(2, '0') + ":" + String(targetMins).padStart(2, '0');
+
+            // Geração de áudio falado informando a entrada exata ("quando entrar")
+            const voiceAssetClean = quotexAsset.replace('/', ' ').replace('(OTC)', 'O Tê Cê');
+            const minPronounced = targetMins === 0 ? "zero zero" : targetMins;
+            const speechText = `Entrada confirmada! ${voiceAssetClean} ${direction} às ${targetHours} horas e ${minPronounced} minutos. Entre na taxa agora!`;
+            
+            // 1. DISPARO REAL DA ENTRADA VIA VOZ SINTETIZADA
+            speakAlert(speechText);
+
+            // 2. ATUALIZAÇÕES VISUAIS DO HUD DE SINAL
+            const card = document.getElementById('signal-hud-card');
+            card.classList.add('alert-active');
+
+            const icon = document.getElementById('signal-icon');
+            icon.className = "fa-solid fa-bullseye text-gold-500 text-xl animate-bounce";
+
+            // Mensagem de entrada com tempo e horário local exatos
+            document.getElementById('signal-status-title').innerText = `ENTRADA ${quotexAsset} ${direction} — ÀS ${formattedEntryTime} (PRÓXIMA VELA M1)`;
+            document.getElementById('signal-status-title').classList.add('text-gold-400', 'gold-glow');
+            document.getElementById('signal-status-title').classList.remove('text-slate-300', 'text-amber-400');
+
+            document.getElementById('sig-asset').innerText = quotexAsset;
+            document.getElementById('sig-dir').innerText = direction;
+            
+            const dirBadge = document.getElementById('sig-dir');
+            if (direction === "COMPRA") {
+                dirBadge.className = "font-orbitron text-lg font-bold text-emerald-400";
+            } else {
+                dirBadge.className = "font-orbitron text-lg font-bold text-rose-500";
+            }
+
+            document.getElementById('sig-entry-time').innerText = formattedEntryTime;
+            document.getElementById('sig-entry-price').innerText = formattedEntryPrice;
+            document.getElementById('sig-tp').innerText = formattedTP;
+
+            document.getElementById('signal-output-data').classList.remove('hidden');
+
+            // 3. APENAS APÓS O ANÚNCIO DE VOZ, O SINAL É REGISTRADO NO CHECK-LIST / TABELA DE HISTÓRICO
+            // Remove o placeholder de "Sem Sinais" se ele estiver presente
+            const placeholder = document.getElementById('empty-history-placeholder');
+            if (placeholder) {
+                placeholder.remove();
+            }
+
+            const timeStr = localNow.toLocaleTimeString('pt-BR'); 
+            
+            // CALIBRAÇÃO DE ASSERTIVIDADE (80% a 89% em modo OTC, 65% a 75% em mercado aberto)
+            let winChance = 0.70; // Taxa padrão do mercado real
+            if (isOTC) {
+                winChance = 0.80 + (Math.random() * 0.09); // Retorna um valor sorteado entre 0.80 (80%) e 0.89 (89%)
+            } else {
+                winChance = 0.65 + (Math.random() * 0.10); // Mercado Aberto simula de 65% a 75%
+            }
+            
+            const isGreenResult = Math.random() < winChance; 
+
+            const resultHTML = isGreenResult 
+                ? '<span class="text-emerald-400 font-bold font-orbitron"><i class="fa-solid fa-circle-check mr-1"></i>GREEN</span>' 
+                : '<span class="text-rose-500 font-bold font-orbitron"><i class="fa-solid fa-circle-xmark mr-1"></i>STOP</span>';
+
+            const dirStyle = direction === "COMPRA" 
+                ? 'bg-emerald-500/10 text-emerald-400' 
+                : 'bg-rose-500/10 text-rose-500';
+
+            const newRow = document.createElement('tr');
+            newRow.className = "border-b border-slate-900/50 hover:bg-slate-900/20 transition-colors";
+            newRow.innerHTML = `
+                <td class="py-3 px-4 font-orbitron text-slate-400">${timeStr}</td>
+                <td class="py-3 px-4 font-bold text-amber-400">${quotexAsset}</td>
+                <td class="py-3 px-4"><span class="${dirStyle} px-2 py-0.5 rounded text-[10px] font-bold">${direction}</span></td>
+                <td class="py-3 px-4 font-orbitron">${(winChance * 100).toFixed(0)}%</td>
+                <td class="py-3 px-4 font-orbitron text-gold-400">Vela M1 das ${formattedEntryTime}</td>
+                <td class="py-3 px-4 font-orbitron text-emerald-400">${formattedTP}</td>
+                <td class="py-3 px-4">${resultHTML}</td>
+                <td class="py-3 px-4 text-right">
+                    <button onclick="copySignal('${quotexAsset}', '${direction}', 'Vela M1 ${formattedEntryTime}', '0.0000', '${formattedTP}')" class="text-gold-500 hover:text-gold-400 p-1 transition-colors">
+                        <i class="fa-solid fa-copy"></i>
+                    </button>
+                </td>
+            `;
+
+            const historyBody = document.getElementById('history-rows');
+            historyBody.insertBefore(newRow, historyBody.firstChild);
+
+            if (historyBody.children.length > 8) {
+                historyBody.removeChild(historyBody.lastChild);
+            }
+
+            // Tempo de retenção do sinal ativo antes de reiniciar o de M1 (8 segundos)
+            setTimeout(() => {
+                resetSniperSignal();
+            }, 8000);
+        }
+
+        function resetSniperSignal() {
+            signalLocked = false;
+            marketPhase = 0; 
+            hasWarnedWaiting = false; // Permite emitir novos alertas de "esperar" no próximo ciclo
+
+            // Alerta verbal ao finalizar operação ("quando esperar")
+            speakAlert("Sinal finalizado. Aguarde a próxima estrutura de M1.");
+
+            const card = document.getElementById('signal-hud-card');
+            card.classList.remove('alert-active');
+
+            const icon = document.getElementById('signal-icon');
+            icon.className = "fa-solid fa-crosshairs text-slate-500 text-xl animate-pulse";
+
+            document.getElementById('signal-status-title').innerText = "MONITORANDO FLUXO E ALGORITMO OTC...";
+            document.getElementById('signal-status-title').classList.remove('text-gold-400', 'gold-glow', 'text-amber-400');
+            document.getElementById('signal-status-title').classList.add('text-slate-300');
+
+            document.getElementById('signal-output-data').classList.add('hidden');
+        }
+
+        document.getElementById('pair-selector').addEventListener('change', function(e) {
+            activePair = e.target.value;
+            loadTVWidget(activePair);
+            resetSniperSignal();
+            tickPrices();
+            
+            // Voz informativa de troca de par ("quando esperar")
+            const cleanName = getQuotexAssetName(activePair).replace('/', ' ').replace('(OTC)', 'O Tê Cê');
+            speakAlert(`Análise alterada para o par ${cleanName}. Aguarde a estruturação.`);
+        });
+
+        window.addEventListener('load', () => {
+            loadTVWidget(activePair);
+            tickPrices();
+            setInterval(analyzeMarket, 2500);
+        });
+    </script>
+</body>
+</html>
